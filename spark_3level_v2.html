@@ -1,0 +1,140 @@
+
+<style>
+* { box-sizing:border-box; margin:0; padding:0; }
+.outer { display:flex; flex-direction:column; align-items:center; gap:12px; padding:1rem 0; font-family:var(--font-sans); }
+canvas { background:#111; border-radius:var(--border-radius-lg); display:block; }
+.btn-row { display:flex; gap:8px; flex-wrap:wrap; justify-content:center; }
+button { font-size:13px; padding:8px 20px; border-radius:20px; border:0.5px solid var(--color-border-tertiary); background:var(--color-background-primary); color:var(--color-text-secondary); cursor:pointer; transition:all .15s; }
+button.on { background:#FAC775; color:#412402; border-color:#EF9F27; }
+</style>
+
+<div class="outer">
+  <canvas id="c" width="340" height="280"></canvas>
+  <div class="btn-row">
+    <button onclick="fire(120,0)">入门 · 120</button>
+    <button onclick="fire(320,1)">里程碑 · 320</button>
+    <button onclick="fire(480,2)" class="on">专业技巧 · 480</button>
+  </div>
+</div>
+
+<script>
+const cv=document.getElementById('c'),ctx=cv.getContext('2d');
+let afr,pts=[];
+
+function playSound(level){
+  try{
+    const ac=new(window.AudioContext||window.webkitAudioContext)();
+    const t=ac.currentTime;
+
+    const osc=(freq,type,s,dur,vol,endFreq)=>{
+      const o=ac.createOscillator(),g=ac.createGain();
+      o.connect(g);g.connect(ac.destination);
+      o.type=type;
+      o.frequency.setValueAtTime(freq,t+s);
+      if(endFreq) o.frequency.exponentialRampToValueAtTime(endFreq,t+s+dur*0.6);
+      g.gain.setValueAtTime(0,t+s);
+      g.gain.linearRampToValueAtTime(vol,t+s+0.01);
+      g.gain.exponentialRampToValueAtTime(0.001,t+s+dur);
+      o.start(t+s);o.stop(t+s+dur+0.05);
+    };
+
+    const noise=(s,dur,vol,freq=3000)=>{
+      const buf=ac.createBuffer(1,ac.sampleRate*dur,ac.sampleRate);
+      const d=buf.getChannelData(0);
+      for(let i=0;i<d.length;i++) d[i]=(Math.random()*2-1);
+      const src=ac.createBufferSource(),g=ac.createGain(),f=ac.createBiquadFilter();
+      f.type='bandpass';f.frequency.value=freq;f.Q.value=0.8;
+      src.buffer=buf;src.connect(f);f.connect(g);g.connect(ac.destination);
+      g.gain.setValueAtTime(vol,t+s);
+      g.gain.exponentialRampToValueAtTime(0.001,t+s+dur);
+      src.start(t+s);src.stop(t+s+dur+0.02);
+    };
+
+    if(level===0){
+      // ── 入门：底鼓 + 3音节和弦上升 + 金属叮（里程碑中的音效）──
+      noise(0,    0.08, 0.18);
+      osc(130,  'sine',   0,    0.18, 0.30, 80);
+      osc(523,  'square', 0.04, 0.07, 0.12);
+      osc(659,  'square', 0.10, 0.07, 0.14);
+      osc(880,  'sine',   0.16, 0.10, 0.18, 1046);
+      osc(1318, 'sine',   0.26, 0.14, 0.16, 1568);
+      noise(0.22, 0.06, 0.10);
+
+    } else if(level===1){
+      // ── 里程碑：底鼓 + 4音节递升 + 金属尾音 ──
+      noise(0,    0.10, 0.28);
+      osc(110,  'sine',   0,    0.22, 0.42, 60);
+      osc(440,  'square', 0.04, 0.07, 0.16);
+      osc(554,  'square', 0.10, 0.07, 0.18);
+      osc(659,  'square', 0.16, 0.07, 0.20);
+      osc(880,  'sine',   0.22, 0.12, 0.22, 1046);
+      osc(1318, 'sine',   0.32, 0.14, 0.20, 1568);
+      noise(0.20, 0.06, 0.14);
+      osc(2093, 'sine',   0.44, 0.12, 0.10);
+
+    } else if(level===2){
+      // ── 专业技巧（最强）：三次鼓击 + 6音节 + 三层高频爆破 ──
+      noise(0,    0.12, 0.35);
+      noise(0.18, 0.08, 0.22);
+      noise(0.36, 0.08, 0.16);
+      osc(80,   'sine',   0,    0.25, 0.50, 40);
+      osc(300,  'square', 0.02, 0.05, 0.18);
+      osc(400,  'square', 0.07, 0.05, 0.20);
+      osc(523,  'square', 0.12, 0.05, 0.22);
+      osc(659,  'square', 0.17, 0.05, 0.24);
+      osc(784,  'square', 0.22, 0.05, 0.24);
+      osc(880,  'sine',   0.26, 0.08, 0.26, 1046);
+      osc(1046, 'sine',   0.32, 0.09, 0.24, 1318);
+      osc(1318, 'sine',   0.39, 0.10, 0.22, 1568);
+      osc(1568, 'sine',   0.47, 0.11, 0.20, 1760);
+      osc(1760, 'sine',   0.55, 0.12, 0.18, 2093);
+      osc(2093, 'sine',   0.60, 0.10, 0.14);
+      osc(2637, 'sine',   0.65, 0.10, 0.11);
+      osc(3136, 'sine',   0.70, 0.09, 0.08);
+    }
+  }catch(e){}
+}
+
+function fire(count,level){
+  cancelAnimationFrame(afr);pts=[];
+  document.querySelectorAll('button').forEach(b=>b.classList.remove('on'));
+  event.target.classList.add('on');
+  playSound(level);
+
+  const colors=['#FAC775','#EF9F27','#FFF4D0','#ffffff','#FFE0A0','#BA7517','#FFD080'];
+  const cx=cv.width/2,cy=cv.height/2;
+  pts=Array.from({length:count},()=>{
+    const angle=Math.random()*Math.PI*2,speed=Math.random()*7+2;
+    return{
+      x:cx+(Math.random()-0.5)*40,y:cy+(Math.random()-0.5)*30,
+      vx:Math.cos(angle)*speed,vy:Math.sin(angle)*speed-Math.random()*2,
+      size:Math.random()*2.8+0.6,
+      color:colors[Math.floor(Math.random()*colors.length)],
+      alpha:1,trail:[],len:Math.floor(Math.random()*8+3),
+    };
+  });
+
+  function draw(){
+    ctx.clearRect(0,0,cv.width,cv.height);
+    pts=pts.filter(p=>p.alpha>0.02);
+    pts.forEach(p=>{
+      p.trail.push({x:p.x,y:p.y});
+      if(p.trail.length>p.len)p.trail.shift();
+      if(p.trail.length>1){
+        ctx.beginPath();ctx.moveTo(p.trail[0].x,p.trail[0].y);
+        p.trail.forEach(pt=>ctx.lineTo(pt.x,pt.y));
+        ctx.strokeStyle=p.color;ctx.lineWidth=p.size*0.8;
+        ctx.globalAlpha=p.alpha*0.35;ctx.stroke();
+      }
+      ctx.beginPath();ctx.arc(p.x,p.y,p.size,0,Math.PI*2);
+      ctx.fillStyle=p.color;ctx.globalAlpha=p.alpha;ctx.fill();
+      p.x+=p.vx;p.y+=p.vy;p.vy+=0.13;p.vx*=0.97;p.alpha-=0.018;
+    });
+    if(pts.length>0)afr=requestAnimationFrame(draw);
+    else ctx.clearRect(0,0,cv.width,cv.height);
+  }
+  draw();
+}
+
+fire(480,2);
+</script>
